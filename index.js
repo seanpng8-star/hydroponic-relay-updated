@@ -4,26 +4,25 @@ import fetch from "node-fetch";
 const app = express();
 app.use(express.json());
 
-const OPENAI_KEY = process.env.OPENAI_KEY; // Stored in Render Environment Variables
+const OPENAI_KEY = process.env.OPENAI_KEY; // Store your OpenAI key in Render environment variables
 
-// Root route (for testing)
+// Root route for testing
 app.get("/", (req, res) => {
   res.json({ status: "Server running ✅" });
 });
 
-// POST route from Arduino
+// Main AI route (called by Arduino)
 app.post("/", async (req, res) => {
   try {
     const { temperature, water_level } = req.body;
 
     console.log("📩 Received from Arduino:", req.body);
 
-    // Build AI prompt
     const prompt = `You are an AI assistant for a smart hydroponic system.
 Current readings: Temperature = ${temperature}°C, Water level = ${water_level}%.
 Give one short recommendation and briefly explain why.`;
 
-    // Send request to OpenAI API
+    // Call OpenAI API
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -38,20 +37,21 @@ Give one short recommendation and briefly explain why.`;
 
     const data = await response.json();
 
-    console.log("🤖 OpenAI Response:", data);
-
-    // Extract AI message safely
+    // Extract AI recommendation safely
     let recommendation = "No recommendation available.";
-    if (data.choices && data.choices[0]?.message?.content) {
+    if (data.choices && data.choices.length > 0) {
       recommendation = data.choices[0].message.content.trim();
     }
 
-    // Send clean JSON back to Arduino
+    // Log the actual text output (so we can see it in Render logs)
+    console.log("💬 AI Recommendation:", recommendation);
+
+    // Send back to Arduino
     res.json({ recommendation });
 
   } catch (error) {
-    console.error("❌ Error processing AI request:", error);
-    res.status(500).json({ error: "Failed to get AI response." });
+    console.error("❌ Error handling request:", error);
+    res.status(500).json({ error: "AI processing failed." });
   }
 });
 
